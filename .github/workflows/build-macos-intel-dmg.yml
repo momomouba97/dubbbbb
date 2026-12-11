@@ -47,7 +47,10 @@ jobs:
           key: native-intel-v1-${{ hashFiles('scripts/mac-intel/build-dmg.sh') }}
 
       - name: Build app, native runtimes and DMG
-        run: ./scripts/mac-intel/build-dmg.sh
+        shell: bash
+        run: |
+          chmod +x ./scripts/mac-intel/build-dmg.sh
+          bash ./scripts/mac-intel/build-dmg.sh
 
       - name: Show reports
         if: always()
