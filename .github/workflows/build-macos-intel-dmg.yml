@@ -1,1 +1,73 @@
+name: Build OpenDub DMG (macOS Intel, Big Sur+)
 
+on:
+  workflow_dispatch:
+    inputs:
+      clean_native_cache:
+        description: 'Ignore the cached audio.cpp / llama.cpp builds and compile them again'
+        type: boolean
+        default: false
+  push:
+    branches: [main, master]
+    paths-ignore: ['**/*.md', 'docs/**']
+
+permissions:
+  contents: read
+
+concurrency:
+  group: opendub-macos-intel-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dmg:
+    name: DMG (macos-15-intel -> runs on macOS 11+)
+    runs-on: macos-15-intel
+    timeout-minutes: 150
+    env:
+      DOTNET_CLI_TELEMETRY_OPTOUT: 1
+      DOTNET_NOLOGO: 1
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          global-json-file: global.json
+
+      - name: Build tools
+        run: |
+          brew install ninja || true
+          cmake --version
+          ninja --version || true
+
+      - name: Restore cached native builds (audio.cpp, llama.cpp)
+        if: ${{ !inputs.clean_native_cache }}
+        uses: actions/cache@v4
+        with:
+          path: artifacts/mac-intel/native
+          key: native-intel-v1-${{ hashFiles('scripts/mac-intel/build-dmg.sh') }}
+
+      - name: Build app, native runtimes and DMG
+        run: ./scripts/mac-intel/build-dmg.sh
+
+      - name: Show reports
+        if: always()
+        run: |
+          for f in artifacts/mac-intel/minos-report.txt artifacts/mac-intel/self-check.txt artifacts/mac-intel/audio-version.txt artifacts/mac-intel/llama-version.txt; do
+            echo "----- $f"; cat "$f" 2>/dev/null || echo "(missing)"
+          done
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenDub-macOS-Intel-DMG
+          path: |
+            artifacts/mac-intel/*.dmg
+            artifacts/mac-intel/*.sha256
+          if-no-files-found: error
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: build-reports
+          path: |
+            artifacts/mac-intel/*.txt
+          if-no-files-found: ignore
