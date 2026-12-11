@@ -10,7 +10,26 @@
 #   * VLC 3.0.x          official intel64 build, bundled    - video / audio playback
 set -euo pipefail
 
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+
+# The repository may be checked out with the project inside an OpenDub-Intel/ folder.
+# Resolve the actual project root instead of assuming src/ is directly under the checkout.
+if [[ ! -f "$ROOT/src/Dubbing.App/Dubbing.App.csproj" ]]; then
+  if [[ -f "$ROOT/OpenDub-Intel/src/Dubbing.App/Dubbing.App.csproj" ]]; then
+    ROOT="$ROOT/OpenDub-Intel"
+  else
+    PROJECT_FILE="$(find "$ROOT" -path '*/src/Dubbing.App/Dubbing.App.csproj' -print -quit 2>/dev/null || true)"
+    if [[ -n "$PROJECT_FILE" ]]; then
+      ROOT="${PROJECT_FILE%/src/Dubbing.App/Dubbing.App.csproj}"
+    fi
+  fi
+fi
+[[ -f "$ROOT/src/Dubbing.App/Dubbing.App.csproj" ]] || {
+  echo "ERROR: Could not locate src/Dubbing.App/Dubbing.App.csproj from $SCRIPT_DIR" >&2
+  echo "Expected project root: $ROOT" >&2
+  exit 1
+}
 SCRIPTS="$ROOT/scripts/mac-intel"
 VERSION="0.1.0"
 RID="osx-x64"
