@@ -1,0 +1,23 @@
+<Project>
+  <!--
+    Intel / macOS 11 (Big Sur) port.
+    .NET 7 is the newest runtime whose macOS x64 builds still run on macOS 10.15-11.
+    .NET 8+ officially needs macOS 12+, and .NET 10 needs macOS 14+.
+    Build with the .NET 10 SDK (see global.json): the compiler is new, only the *runtime* is old.
+  -->
+  <PropertyGroup>
+    <Version>0.1.0</Version>
+    <Product>OpenDub</Product>
+    <Authors>OpenDub contributors</Authors>
+    <TargetFramework>net7.0</TargetFramework>
+    <LangVersion>latest</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
+    <NoWarn>$(NoWarn);NETSDK1138;NETSDK1215;NU1902;NU1903;NU1904;CS8981;CA1416</NoWarn>
+    <CheckEolTargetFramework>false</CheckEolTargetFramework>
+    <SuppressTfmSupportBuildWarnings>true</SuppressTfmSupportBuildWarnings>
+    <Deterministic>true</Deterministic>
+    <RestorePackagesWithLockFile>false</RestorePackagesWithLockFile>
+  </PropertyGroup>
+</Project>
