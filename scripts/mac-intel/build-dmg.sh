@@ -11,25 +11,25 @@
 set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-ROOT="$(cd "$SCRIPT_DIR/../.." && pwd)"
+ROOT_CANDIDATE="$(cd "$SCRIPT_DIR/../.." && pwd)"
 
-# The repository may be checked out with the project inside an OpenDub-Intel/ folder.
-# Resolve the actual project root instead of assuming src/ is directly under the checkout.
-if [[ ! -f "$ROOT/src/Dubbing.App/Dubbing.App.csproj" ]]; then
-  if [[ -f "$ROOT/OpenDub-Intel/src/Dubbing.App/Dubbing.App.csproj" ]]; then
-    ROOT="$ROOT/OpenDub-Intel"
+# Resolve the actual repository/project root. Some GitHub uploads preserve the
+# enclosing OpenDub-Intel directory, placing src/ one level below the checkout.
+if [[ -f "$ROOT_CANDIDATE/src/Dubbing.App/Dubbing.App.csproj" ]]; then
+  ROOT="$ROOT_CANDIDATE"
+elif [[ -f "$ROOT_CANDIDATE/OpenDub-Intel/src/Dubbing.App/Dubbing.App.csproj" ]]; then
+  ROOT="$ROOT_CANDIDATE/OpenDub-Intel"
+else
+  PROJECT_FILE="$(find "$ROOT_CANDIDATE" -maxdepth 4 -type f -path '*/src/Dubbing.App/Dubbing.App.csproj' -print -quit 2>/dev/null || true)"
+  if [[ -n "$PROJECT_FILE" ]]; then
+    ROOT="$(cd "$(dirname "$PROJECT_FILE")/../.." && pwd)"
   else
-    PROJECT_FILE="$(find "$ROOT" -path '*/src/Dubbing.App/Dubbing.App.csproj' -print -quit 2>/dev/null || true)"
-    if [[ -n "$PROJECT_FILE" ]]; then
-      ROOT="${PROJECT_FILE%/src/Dubbing.App/Dubbing.App.csproj}"
-    fi
+    echo "ERROR: Could not locate src/Dubbing.App/Dubbing.App.csproj." >&2
+    echo "Searched from: $ROOT_CANDIDATE" >&2
+    echo "Expected: <project-root>/src/Dubbing.App/Dubbing.App.csproj" >&2
+    exit 1
   fi
 fi
-[[ -f "$ROOT/src/Dubbing.App/Dubbing.App.csproj" ]] || {
-  echo "ERROR: Could not locate src/Dubbing.App/Dubbing.App.csproj from $SCRIPT_DIR" >&2
-  echo "Expected project root: $ROOT" >&2
-  exit 1
-}
 SCRIPTS="$ROOT/scripts/mac-intel"
 VERSION="0.1.0"
 RID="osx-x64"
@@ -101,7 +101,9 @@ download_verified() { # url sha256 dest
 log "1/7  .NET publish (self-contained, $RID)"
 # ---------------------------------------------------------------------------------------------
 dotnet --info | head -n 12
-dotnet publish "$ROOT/src/Dubbing.App/Dubbing.App.csproj" -c Release -r "$RID" --self-contained true \
+PROJECT="$ROOT/src/Dubbing.App/Dubbing.App.csproj"
+[[ -f "$PROJECT" ]] || die "Project file not found: $PROJECT (resolved root: $ROOT)"
+dotnet publish "$PROJECT" -c Release -r "$RID" --self-contained true \
   -p:PublishSingleFile=false -p:PublishTrimmed=false -p:RestorePackagesWithLockFile=false \
   -p:TreatWarningsAsErrors=false -o "$MACOS"
 [[ -x "$MACOS/OpenDub" ]] || die "dotnet publish did not produce the OpenDub executable."
